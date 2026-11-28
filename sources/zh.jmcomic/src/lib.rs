@@ -44,8 +44,7 @@ impl Source for JMComic {
 			return direct_manga_result(&api, &key, &block);
 		}
 
-		let (category, sort, time, scope) = parse_filters(&filters);
-		let path = build_search_path(query.as_deref(), &category, sort, time, scope, page);
+		let path = build_filtered_search_path(query.as_deref(), &filters, page);
 		parse_list(&api, &path, &block)
 	}
 
@@ -267,6 +266,28 @@ fn parse_filters(filters: &[FilterValue]) -> (&str, &str, &str, &str) {
 	(category, sort, time, scope)
 }
 
+fn parse_text_search(filters: &[FilterValue]) -> Option<(&str, &str)> {
+	filters.iter().find_map(|filter| match filter {
+		FilterValue::Text { id, value } if !value.trim().is_empty() => match id.as_str() {
+			"author" => Some((value.as_str(), "2")),
+			"title" => Some((value.as_str(), "1")),
+			"tag" => Some((value.as_str(), "3")),
+			_ => None,
+		},
+		_ => None,
+	})
+}
+
+fn build_filtered_search_path(query: Option<&str>, filters: &[FilterValue], page: i32) -> String {
+	let text_search = parse_text_search(filters);
+	let (category, sort, time, mut scope) = parse_filters(filters);
+	if let Some((_, text_scope)) = text_search {
+		scope = text_scope;
+	}
+	let query = query.or_else(|| text_search.map(|(value, _)| value));
+	build_search_path(query, category, sort, time, scope, page)
+}
+
 fn build_search_path(
 	query: Option<&str>,
 	category: &str,
@@ -352,4 +373,31 @@ register_source!(
 	PageImageProcessor,
 	DeepLinkHandler
 );
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use aidoku_test::aidoku_test;
+
+	#[aidoku_test]
+	fn author_filter_searches_with_author_scope() {
+		let filters = vec![FilterValue::Text {
+			id: "author".into(),
+			value: "作者名".into(),
+		}];
+
+		assert_eq!(
+			build_filtered_search_path(None, &filters, 1),
+			"/search/photos?search_query=作者名&page=1&o=mr&t=a&main_tag=2"
+		);
+	}
+
+	#[aidoku_test]
+	fn omitted_filters_keep_korean_browse_default() {
+		assert_eq!(
+			build_filtered_search_path(None, &[], 1),
+			"/albums/hanman?o=mr&t=a&main_tag=0&page=1"
+		);
+	}
+}
 
