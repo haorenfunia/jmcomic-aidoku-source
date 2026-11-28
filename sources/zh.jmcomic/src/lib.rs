@@ -378,6 +378,7 @@ register_source!(
 mod tests {
 	use super::*;
 	use aidoku_test::aidoku_test;
+	use models::ChapterEntry;
 
 	#[aidoku_test]
 	fn author_filter_searches_with_author_scope() {
@@ -399,5 +400,36 @@ mod tests {
 			"/albums/hanman?o=mr&t=a&main_tag=0&page=1"
 		);
 	}
-}
 
+	#[aidoku_test]
+	fn newest_chapter_gets_the_highest_chapter_number() {
+		let data = AlbumData {
+			title: "测试漫画".into(),
+			cover: None,
+			authors: Vec::new(),
+			description: None,
+			tags: Vec::new(),
+			chapters: vec![
+				ChapterEntry {
+					key: "first".into(),
+					title: "第1话".into(),
+					date_uploaded: None,
+					url: "https://example.com/photo/first".into(),
+				},
+				ChapterEntry {
+					key: "latest".into(),
+					title: "第2话".into(),
+					date_uploaded: None,
+					url: "https://example.com/photo/latest".into(),
+				},
+			],
+			single_chapter: None,
+		};
+
+		let chapters = data.to_chapters("test", "https://example.com");
+		assert_eq!(chapters[0].title.as_deref(), Some("第2话"));
+		assert_eq!(chapters[0].chapter_number, Some(2.0));
+		assert_eq!(chapters[1].title.as_deref(), Some("第1话"));
+		assert_eq!(chapters[1].chapter_number, Some(1.0));
+	}
+}

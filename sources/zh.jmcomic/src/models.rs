@@ -258,13 +258,14 @@ impl AlbumData {
 			}
 		}
 		entries.reverse();
+		let chapter_count = entries.len() as f32;
 		entries
 			.into_iter()
 			.enumerate()
 			.map(|(index, entry)| Chapter {
 				key: entry.key,
 				title: Some(entry.title),
-				chapter_number: Some((index + 1) as f32),
+				chapter_number: Some(chapter_count - index as f32),
 				date_uploaded: entry.date_uploaded,
 				url: Some(entry.url),
 				..Default::default()
